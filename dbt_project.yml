@@ -1,0 +1,47 @@
+name: "nyc_taxi"
+version: "1.0.0"
+config-version: 2
+
+profile: "nyc_taxi"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Все изменяемые параметры вынесены сюда, чтобы проект не зависел от пути
+# к файлу и от выбранного месяца. Переопределяются через --vars.
+vars:
+  # Файл(ы) сырых поездок. Потоковая загрузка через read_parquet без импорта в базу.
+  raw_trips_glob: "data/raw/yellow_tripdata_*.parquet"
+  # Границы анализируемого периода: [period_start, period_end).
+  period_start: "2026-07-01"
+  period_end: "2026-08-01"
+  # Порог для singular-теста доли аномалий. В июле 2026 она равна ~5.48%,
+  # поэтому порог 6% даёт запас и намеренно не маскирует ухудшение качества.
+  anomaly_share_threshold: 0.06
+
+seeds:
+  nyc_taxi:
+    taxi_zone_lookup:
+      +column_types:
+        LocationID: integer
+        Borough: varchar
+        Zone: varchar
+        service_zone: varchar
+
+models:
+  nyc_taxi:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table

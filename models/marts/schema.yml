@@ -1,0 +1,105 @@
+version: 2
+
+models:
+  - name: mart_daily_revenue
+    description: >
+      Витрина по дням выбранного месяца: количество валидных поездок и
+      выручка. Зерно — один календарный день. Календарь строится через
+      generate_series, поэтому день без поездок не исчезнет из витрины,
+      а появится с trip_count = 0 и total_revenue = 0 (это ловит
+      singular-тест assert_no_zero_revenue_days).
+    columns:
+      - name: pickup_date
+        description: Календарный день месяца (зерно витрины).
+        data_tests:
+          - not_null
+          - unique
+      - name: trip_count
+        description: Число валидных поездок за день (аномалии исключены).
+        data_tests:
+          - not_null
+      - name: total_revenue
+        description: Сумма total_amount по валидным поездкам дня, USD.
+        data_tests:
+          - not_null
+      - name: total_tips
+        description: Сумма tip_amount по валидным поездкам дня, USD.
+        data_tests:
+          - not_null
+      - name: avg_total_amount
+        description: Средний total_amount валидной поездки за день, USD.
+
+  - name: mart_zone_stats
+    description: >
+      Статистика по зонам посадки: число валидных поездок, средний чек,
+      средние чаевые. Зерно — pickup_location_id. Учитываются только
+      зоны, в которых были валидные поездки.
+    columns:
+      - name: pickup_location_id
+        description: Taxi Zone ID места посадки (зерно витрины).
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_zones')
+                field: location_id
+      - name: pickup_borough
+        description: Район зоны посадки.
+      - name: pickup_zone
+        description: Название зоны посадки.
+      - name: trip_count
+        description: Число валидных поездок из зоны.
+        data_tests:
+          - not_null
+      - name: total_revenue
+        description: Сумма total_amount по валидным поездкам из зоны, USD.
+        data_tests:
+          - not_null
+      - name: avg_total_amount
+        description: Средний чек поездки из зоны, USD.
+        data_tests:
+          - not_null
+      - name: avg_tip_amount
+        description: Средние чаевые на поездку из зоны, USD.
+        data_tests:
+          - not_null
+      - name: avg_tip_share
+        description: >
+          Средняя доля чаевых в total_amount. NULL, если в зоне нет
+          поездок с положительной итоговой суммой.
+
+  - name: mart_hourly_load
+    description: >
+      Нагрузка по дням недели и часам: число валидных поездок и выручка.
+      Зерно — pickup_day_of_week × pickup_hour (максимум 7 × 24 строк).
+      День недели хранится в ISO-нумерации (1 = понедельник).
+    columns:
+      - name: pickup_day_of_week
+        description: День недели по ISO (1 = понедельник … 7 = воскресенье).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+      - name: pickup_day_name
+        description: Название дня недели.
+        data_tests:
+          - not_null
+      - name: pickup_hour
+        description: Час посадки от 0 до 23.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+      - name: trip_count
+        description: Число валидных поездок в этом часе этого дня недели.
+        data_tests:
+          - not_null
+      - name: total_revenue
+        description: Сумма total_amount, USD.
+        data_tests:
+          - not_null
+      - name: avg_total_amount
+        description: Средний чек, USD.

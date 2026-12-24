@@ -1,0 +1,144 @@
+version: 2
+
+models:
+  - name: stg_trips
+    description: >
+      Очищенный слой поездок: snake_case-имена, явные типы, расшифрованные
+      payment_type и RatecodeID, суррогатный trip_id для инкрементальной
+      загрузки. Одна строка = одна поездка из Parquet. Аномалии здесь
+      не фильтруются — это задача intermediate-слоя.
+    columns:
+      - name: trip_id
+        description: >
+          MD5 от всех типизированных полей поездки. Заменяет отсутствующий
+          в TLC идентификатор поездки и используется как unique_key
+          в int_trips_enriched.
+        data_tests:
+          - not_null
+          - unique
+      - name: vendor_id
+        description: Код поставщика таксометров (VendorID TLC).
+      - name: pickup_datetime
+        description: Дата и время посадки (tpep_pickup_datetime).
+        data_tests:
+          - not_null
+      - name: dropoff_datetime
+        description: Дата и время высадки (tpep_dropoff_datetime).
+        data_tests:
+          - not_null
+      - name: passenger_count
+        description: Количество пассажиров, сообщённое водителем.
+      - name: trip_distance
+        description: Расстояние поездки в милях по таксометру.
+        data_tests:
+          - not_null
+      - name: ratecode_id
+        description: Исходный код тарифа (RatecodeID), включая NULL и 99.
+      - name: ratecode_name
+        description: >
+          Расшифровка тарифа: standard_rate, jfk_airport, newark_airport,
+          nassau_westchester, negotiated_fare, group_ride, unknown.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - standard_rate
+                  - jfk_airport
+                  - newark_airport
+                  - nassau_westchester
+                  - negotiated_fare
+                  - group_ride
+                  - unknown
+      - name: store_and_fwd_flag
+        description: >
+          Признак того, что поездка сохранена в таксометре и отправлена
+          позже (Y -> true, N -> false). NULL в Flex Fare-поездках.
+      - name: pickup_location_id
+        description: Taxi Zone ID места посадки (PULocationID).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_zones')
+                field: location_id
+      - name: dropoff_location_id
+        description: Taxi Zone ID места высадки (DOLocationID).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_zones')
+                field: location_id
+      - name: payment_type_id
+        description: Исходный код способа оплаты (payment_type).
+      - name: payment_type
+        description: >
+          Расшифровка payment_type: flex_fare, credit_card, cash,
+          no_charge, dispute, unknown, voided_trip.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - flex_fare
+                  - credit_card
+                  - cash
+                  - no_charge
+                  - dispute
+                  - unknown
+                  - voided_trip
+      - name: fare_amount
+        description: Стоимость по таксометру без чаевых и сборов, USD.
+      - name: extra
+        description: Доплаты (например, за ночной тариф или аэропорт), USD.
+      - name: mta_tax
+        description: Сбор MTA, USD.
+      - name: tip_amount
+        description: Чаевые, USD. В наличных поездках часто 0.
+      - name: tolls_amount
+        description: Платные дороги и туннели, USD.
+      - name: improvement_surcharge
+        description: Сбор на улучшение такси, USD.
+      - name: total_amount
+        description: Итоговая сумма поездки в USD, включая сборы и чаевые.
+        data_tests:
+          - not_null
+      - name: congestion_surcharge
+        description: Сбор за загруженную зону, USD.
+      - name: airport_fee
+        description: Аэропортовый сбор, USD.
+      - name: cbd_congestion_fee
+        description: Сбор Congestion Relief Zone (CBD), USD.
+      - name: request_source
+        description: Источник заявки (request_source), если он передан.
+
+  - name: stg_zones
+    description: >
+      Справочник Taxi Zone Lookup Table из seed: 265 зон, включая
+      служебные Unknown (264) и N/A (265). Ключ — location_id.
+    columns:
+      - name: location_id
+        description: Уникальный идентификатор зоны TLC.
+        data_tests:
+          - not_null
+          - unique
+      - name: borough
+        description: Район Нью-Йорка (Borough), например Manhattan или Queens.
+        data_tests:
+          - not_null
+      - name: zone
+        description: Название зоны (Zone).
+        data_tests:
+          - not_null
+      - name: service_zone
+        description: >
+          Сервисная зона: Yellow Zone, Boro Zone, Airports, EWR или N/A.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Yellow Zone
+                  - Boro Zone
+                  - Airports
+                  - EWR
+                  - N/A

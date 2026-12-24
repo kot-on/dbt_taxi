@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: int_trips_enriched
+    description: >
+      Все поездки с зонами посадки/высадки, длительностью в минутах,
+      средней скоростью, долей чаевых и правилами аномалий. Материализуется
+      инкрементально: при новом файле добавляются только поездки с новым
+      trip_id. Строки не удаляются: аномальные поездки остаются здесь
+      с is_anomaly = true и списком причин anomaly_reasons.
+    columns:
+      - name: trip_id
+        description: Ключ поездки, унаследованный из stg_trips.
+        data_tests:
+          - not_null
+          - unique
+      - name: pickup_datetime
+        description: Дата и время посадки.
+        data_tests:
+          - not_null
+      - name: pickup_date
+        description: Календарный день посадки (используется в витринах).
+        data_tests:
+          - not_null
+      - name: pickup_hour
+        description: Час посадки от 0 до 23.
+        data_tests:
+          - not_null
+      - name: pickup_day_of_week
+        description: "День недели по ISO: 1 = понедельник, 7 = воскресенье."
+        data_tests:
+          - not_null
+      - name: pickup_day_name
+        description: Название дня недели на английском (Monday … Sunday).
+        data_tests:
+          - not_null
+      - name: pickup_location_id
+        description: Taxi Zone ID места посадки.
+        data_tests:
+          - not_null
+      - name: pickup_zone
+        description: Название зоны посадки из stg_zones.
+      - name: pickup_borough
+        description: Район места посадки из stg_zones.
+      - name: dropoff_location_id
+        description: Taxi Zone ID места высадки.
+        data_tests:
+          - not_null
+      - name: dropoff_zone
+        description: Название зоны высадки из stg_zones.
+      - name: dropoff_borough
+        description: Район места высадки из stg_zones.
+      - name: trip_duration_minutes
+        description: >
+          Длительность поездки в минутах: разница dropoff_datetime и
+          pickup_datetime в секундах, делённая на 60. Отрицательная
+          длительность тоже становится аномалией.
+        data_tests:
+          - not_null
+      - name: avg_speed_mph
+        description: >
+          Средняя скорость в милях в час = trip_distance / (длительность в
+          часах). NULL, если длительность не положительна.
+      - name: tip_share
+        description: >
+          Доля чаевых от итоговой суммы: tip_amount / total_amount.
+          NULL, если total_amount <= 0.
+      - name: anomaly_reasons
+        description: >
+          Список сработавших правил: duration_lt_1_min, duration_gt_24h,
+          distance_zero, distance_gte_200_miles, negative_total_amount,
+          pickup_outside_period. У нормальной поездки список пустой.
+        data_tests:
+          - not_null
+      - name: is_anomaly
+        description: true, если сработало хотя бы одно правило аномалии.
+        data_tests:
+          - not_null
+
+  - name: int_trips_rejected
+    description: >
+      Аномальные поездки из int_trips_enriched (is_anomaly = true), одна
+      строка на поездку. Содержит anomaly_reasons (список) и
+      rejection_reason (причины через запятую). Поездка может нарушать
+      несколько правил одновременно, поэтому сумма причин в витрине
+      качества может быть больше числа уникальных аномальных поездок.
+    columns:
+      - name: trip_id
+        description: Ключ отклонённой поездки.
+        data_tests:
+          - not_null
+          - unique
+      - name: pickup_datetime
+        description: Дата и время посадки.
+      - name: trip_duration_minutes
+        description: Длительность в минутах — для разбора причины.
+      - name: trip_distance
+        description: Расстояние в милях — для разбора причины.
+      - name: total_amount
+        description: Итоговая сумма — для разбора причины.
+      - name: anomaly_reasons
+        description: Список причин отклонения (машинно-читаемый).
+        data_tests:
+          - not_null
+      - name: rejection_reason
+        description: >
+          Причины отклонения одной строкой через запятую — удобно
+          показывать в отчёте и проверять вручную.
+        data_tests:
+          - not_null

@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+
+# Локальный профиль с доступом к базе — в репозиторий кладём только пример
+profiles.yml
+# Служебный файл анонимной телеметрии dbt
+.user.yml
+*.log
+
+# DuckDB и сырые данные не коммитим
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+*.parquet
+data/raw/
+
+# Артефакты dbt
+target/
+logs/
+dbt_packages/
+
+# ОС и IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

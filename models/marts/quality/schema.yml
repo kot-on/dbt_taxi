@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: mart_anomaly_summary
+    description: >
+      Витрина качества данных: число поездок по каждому правилу
+      аномалии и его доля от всех поездок в файле месяца. Одна строка =
+      одно правило, поэтому поездка, нарушившая несколько правил,
+      учитывается в нескольких строках. Уникальные аномальные поездки
+      считаются отдельно в singular-тесте assert_anomaly_share_below_threshold.
+    columns:
+      - name: reason
+        description: Код правила аномалии.
+        data_tests:
+          - not_null
+          - unique
+          - accepted_values:
+              arguments:
+                values:
+                  - duration_lt_1_min
+                  - duration_gt_24h
+                  - distance_zero
+                  - distance_gte_200_miles
+                  - negative_total_amount
+                  - pickup_outside_period
+      - name: trip_count
+        description: Число поездок, нарушивших это правило.
+        data_tests:
+          - not_null
+      - name: share_of_month
+        description: >
+          Доля поездок с этим нарушением от общего числа строк в файле
+          месяца (total_trips). Это доля не уникальных аномалий,
+          а поездок по конкретной причине.
+        data_tests:
+          - not_null
+      - name: total_trips
+        description: Общее число поездок, загруженных в int_trips_enriched.
+        data_tests:
+          - not_null

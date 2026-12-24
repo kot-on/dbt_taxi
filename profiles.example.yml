@@ -1,0 +1,15 @@
+# Пример профиля dbt для dbt-duckdb.
+# Вариант 1: положить рядом с dbt_project.yml и запускать с --profiles-dir . :
+#   Copy-Item profiles.example.yml profiles.yml    # PowerShell
+#   dbt build --profiles-dir .
+# Вариант 2: скопировать в ~/.dbt/profiles.yml и запускать dbt без флага.
+#
+# profiles.yml внесён в .gitignore: у каждого разработчика он свой.
+nyc_taxi:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "taxi.duckdb"
+      threads: 4
+      schema: main

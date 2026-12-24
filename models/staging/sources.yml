@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Сырые данные TLC, которые лежат вне базы. dbt-duckdb читает их напрямую
+      через read_parquet(), поэтому в DuckDB они не загружаются вручную.
+      Путь задаётся переменной raw_trips_glob в dbt_project.yml.
+    meta:
+      external_location: "read_parquet('{{ var('raw_trips_glob') }}')"
+    tables:
+      - name: yellow_trips
+        description: >
+          Поездки жёлтого такси Нью-Йорка (Yellow Taxi Trip Records) в Parquet.
+          Для июля 2026 — 3 530 109 строк. Колонки используются с исходными
+          именами TLC, переименование и типизация выполняются в stg_trips.
